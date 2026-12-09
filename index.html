@@ -34,9 +34,8 @@
 <main class="app" id="app">
   <section class="hero">
     <h1 class="rv" data-i18n="title"></h1>
-    <p class="rv" data-i18n="subtitle"></p>
     <div class="search-wrap rv">
-      <i class="search-glow"></i>
+      <i class="neon-glow-layer" aria-hidden="true"></i><i class="neon-border-layer" aria-hidden="true"></i>
       <label class="search">
         <span class="search-ic" data-icon="search"></span>
         <input id="q" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search">
@@ -119,6 +118,7 @@ const T = {
   ru: {
     brandSub: 'Свод правил сервера', badge: 'Актуальная редакция', title: 'Правила сервера',
     subtitle: 'Найдите нужный пункт по номеру или названию и нажмите на него, чтобы открыть подробности.',
+    punish: 'Наказание:', more: 'Подробнее',
     search: 'Поиск: номер или название…', all: 'Все', category: 'Категория', found: 'Найдено',
     punish: 'Наказание', copy: 'Копировать', copied: 'Правило скопировано', link: 'Ссылка', linkCopied: 'Ссылка скопирована',
     empty: 'Ничего не найдено', emptySub: 'Попробуйте изменить запрос', footer: 'Незнание правил не освобождает от ответственности.',
@@ -129,6 +129,7 @@ const T = {
   uk: {
     brandSub: 'Звід правил сервера', badge: 'Актуальна редакція', title: 'Правила сервера',
     subtitle: 'Знайдіть потрібний пункт за номером або назвою та натисніть на нього, щоб відкрити деталі.',
+    punish: 'Покарання:', more: 'Детальніше',
     search: 'Пошук: номер або назва…', all: 'Усі', category: 'Категорія', found: 'Знайдено',
     punish: 'Покарання', copy: 'Копіювати', copied: 'Правило скопійовано', link: 'Посилання', linkCopied: 'Посилання скопійовано',
     empty: 'Нічого не знайдено', emptySub: 'Спробуйте змінити запит', footer: 'Незнання правил не звільняє від відповідальності.',
@@ -146,6 +147,7 @@ const ICONS = {
   link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
   chevL: '<path d="m15 18-6-6 6-6"/>',
   chevR: '<path d="m9 18 6-6-6-6"/>',
+  chevD: '<path d="m6 9 6 6 6-6"/>',
   arrowUp: '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
   info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
   grid: '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
@@ -464,7 +466,7 @@ function hl(s, words) {
 
 function card(r, k, words, quick) {
   return '<button class="card' + (quick ? ' q' : '') + '" data-i="' + r.i + '" style="--d:' + (quick ? Math.min(k, 10) * 25 : (k % 3) * 60) + 'ms">' +
-    '<div class="card-top"><span class="num">§' + r.n + '</span><span class="go">' + icon('chevR') + '</span></div>' +
+    '<div class="card-top"><span class="card-ic">' + icon(r.c.icon) + '</span><span class="num">§' + r.n + '</span><span class="go">' + icon('chevR') + '</span></div>' +
     '<div class="card-title">' + hl(r.t[lang], words) + '</div>' +
     '<div class="card-pun"><i class="sev s' + r.sev + '"></i><span>' + esc(r.p[lang]) + '</span></div></button>';
 }
@@ -836,9 +838,11 @@ function fillCat(ci) {
   $('#cmCount').textContent = rs.length + ' ' + plural(rs.length, L.w.rule);
   $('#cmTitle').textContent = c[lang];
   cmList.innerHTML = rs.map(r =>
-    '<button class="crow" data-i="' + r.i + '"><span class="crow-n">§' + r.n + '</span>' +
-    '<span class="crow-t">' + esc(r.t[lang]) + '</span>' +
-    '<span class="crow-p"><i class="sev s' + r.sev + '"></i><span>' + esc(r.p[lang]) + '</span></span></button>').join('');
+    '<div class="crow" data-i="' + r.i + '">' +
+    '<button class="crow-head" type="button" aria-expanded="false"><span class="crow-n">§' + r.n + '</span>' +
+    '<span class="crow-t">' + esc(r.t[lang]) + '</span><span class="crow-arr">' + icon('chevD') + '</span></button>' +
+    '<div class="crow-drop"><div><div class="crow-pun"><i class="sev s' + r.sev + '"></i><span><b>' + L.punish + '</b> ' + esc(r.p[lang]) + '</span>' +
+    '<button class="crow-more" type="button">' + L.more + '</button></div></div></div></div>').join('');
 }
 
 function openCat(ci) {
@@ -868,8 +872,15 @@ function closeCat() {
 
 $('#cmClose').addEventListener('click', closeCat);
 cmList.addEventListener('click', e => {
+  const hd = e.target.closest('.crow-head');
+  if (hd) {
+    const row = hd.parentElement, o = row.classList.toggle('open');
+    hd.setAttribute('aria-expanded', o);
+    if (o) play(hd.querySelector('.crow-arr .ic'));
+    return;
+  }
+  if (!e.target.closest('.crow-more')) return;
   const b = e.target.closest('.crow');
-  if (!b) return;
   ctx = flat.filter(r => r.ci === cmCat).map(r => r.i);
   cm.classList.add('under');
   open(+b.dataset.i, 0, b);
@@ -964,6 +975,26 @@ document.querySelectorAll('.rv').forEach((el, i) => el.style.setProperty('--i', 
 applyI18n();
 renderChips();
 render(false);
+
+/* анимация иконок при наведении (как на lucide-animated) */
+[list, chips].forEach(root => root.addEventListener('mouseover', e => {
+  const b = e.target.closest('.card,.chip');
+  if (b && !b.contains(e.relatedTarget)) play(b.querySelector('.ic'));
+}));
+
+/* неоновые полосы поиска: равномерное вращение */
+(() => {
+  const w = document.querySelector('.search-wrap');
+  if (!w || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const SPEED = 115; let a = 0, last = null;
+  (function f(t) {
+    if (last === null) last = t;
+    const dt = Math.min((t - last) / 1000, .05); last = t;
+    a = (a + SPEED * dt) % 360;
+    w.style.setProperty('--neon-angle', a.toFixed(3) + 'deg');
+    requestAnimationFrame(f);
+  })(performance.now());
+})();
 
 (() => {
   const t0 = performance.now();
