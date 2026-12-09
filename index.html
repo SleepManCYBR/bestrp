@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0a0809">
+<meta name="theme-color" content="#0a0a0b">
 <title>Правила сервера</title>
 <link rel="icon" href="https://i.ibb.co/s9PHsrGZ/logo-transparent-2x.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -13,23 +13,10 @@
 </head>
 <body class="loading">
 
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <filter id="lgf" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
-    <feImage href="data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='x' x1='0' x2='1' y1='0' y2='0'%3E%3Cstop offset='0' stop-color='%23ff0000'/%3E%3Cstop offset='.16' stop-color='%23800000'/%3E%3Cstop offset='.84' stop-color='%23800000'/%3E%3Cstop offset='1' stop-color='%23000000'/%3E%3C/linearGradient%3E%3ClinearGradient id='y' x1='0' x2='0' y1='0' y2='1'%3E%3Cstop offset='0' stop-color='%2300ff00'/%3E%3Cstop offset='.16' stop-color='%23008000'/%3E%3Cstop offset='.84' stop-color='%23008000'/%3E%3Cstop offset='1' stop-color='%23000000'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='200' height='200' fill='%23000'/%3E%3Crect width='200' height='200' fill='url(%23x)'/%3E%3Crect width='200' height='200' fill='url(%23y)' style='mix-blend-mode:screen'/%3E%3C/svg%3E" x="0" y="0" width="100%" height="100%" preserveAspectRatio="none" result="map"/>
-    <feDisplacementMap in="SourceGraphic" in2="map" scale="22" xChannelSelector="R" yChannelSelector="G"/>
-  </filter>
-</svg>
-
 <div id="loader">
-  <div class="ld-core">
-    <div class="ld-glow"></div>
-    <img class="ld-logo" src="https://i.ibb.co/s9PHsrGZ/logo-transparent-2x.png" alt="">
-  </div>
-  <div class="ld-bar"><i id="ldBar"></i></div>
-  <div class="ld-pct" id="ldPct">0</div>
+  <div class="ld-ring"><i></i><img class="ld-logo" src="https://i.ibb.co/s9PHsrGZ/logo-transparent-2x.png" alt=""></div>
 </div>
 
-<div class="ambient" aria-hidden="true"><i></i><i></i><i></i></div>
 <canvas id="snow"></canvas>
 
 <header class="topbar" id="topbar">
@@ -80,6 +67,24 @@
 <button class="lg round fab" id="toTop" data-i18n-aria="top"><span data-icon="arrowUp"></span></button>
 
 <div class="backdrop" id="backdrop"></div>
+
+<div class="sheet cmodal" id="cmodal" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="cmTitle">
+  <div class="sheet-grab" id="cmGrab">
+    <div class="sheet-handle"></div>
+    <div class="sheet-head">
+      <div class="cm-title">
+        <span class="cm-ic" id="cmIc"></span>
+        <div class="cm-txt">
+          <div class="cm-sub"><b id="cmNo"></b> · <span id="cmCount"></span></div>
+          <h3 id="cmTitle"></h3>
+        </div>
+      </div>
+      <button class="lg round" id="cmClose" data-i18n-aria="close"><span data-icon="x"></span></button>
+    </div>
+  </div>
+  <div class="cm-body" id="cmList"></div>
+</div>
+
 <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-hidden="true" aria-labelledby="sTitle">
   <div class="sheet-grab" id="grab">
     <div class="sheet-handle"></div>
@@ -511,7 +516,7 @@ function spy() {
 
 function renderChips() {
   chips.innerHTML = '<button class="chip" data-t="top">' + icon('grid') + '<span>' + T[lang].all + '</span></button>' +
-    DATA.map(c => '<button class="chip" data-t="' + c.id + '">' + icon(c.icon) + '<span>' + c[lang] + '</span></button>').join('');
+    DATA.map(c => '<button class="chip" data-t="' + c.id + '">' + icon(c.icon) + '<span><b>' + c.id + '</b>' + c[lang] + '</span></button>').join('');
   setChip(activeChip, true);
 }
 
@@ -534,10 +539,8 @@ chips.addEventListener('click', e => {
   if (!b) return;
   const t = b.dataset.t;
   if (t === 'top') { window.scrollTo({ top: 0, behavior: 'smooth' }); setChip('top'); return; }
-  let el = document.getElementById('cat-' + t);
-  if (!el) { resetSearch(); el = document.getElementById('cat-' + t); }
-  if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
   setChip(t);
+  openCat(DATA.findIndex(c => String(c.id) === t));
 });
 
 function resetSearch() { q.value = ''; query = ''; searchBox.classList.remove('has'); render(true); }
@@ -564,12 +567,13 @@ langEl.addEventListener('click', e => {
     applyI18n(); renderChips(); render(true);
     list.classList.remove('swap');
     if (cur > -1) fill(flat[cur], 0);
+    if (cm.classList.contains('open')) fillCat(cmCat);
   }, 200);
 });
 
 list.addEventListener('click', e => {
   const b = e.target.closest('.card');
-  if (b) open(+b.dataset.i, 0, b);
+  if (b) { ctx = null; open(+b.dataset.i, 0, b); }
 });
 
 list.addEventListener('pointermove', e => {
@@ -582,7 +586,7 @@ list.addEventListener('pointermove', e => {
 
 
 
-function order() { return visible.includes(cur) ? visible : flat.map(r => r.i); }
+function order() { if (ctx && ctx.includes(cur)) return ctx; return visible.includes(cur) ? visible : flat.map(r => r.i); }
 
 function fill(r, dir) {
   const L = T[lang];
@@ -657,7 +661,8 @@ function close() {
     setTimeout(() => { if (!sheet.classList.contains('open')) { sheet.style.transform = ''; sheet.style.opacity = ''; sheet.style.visibility = ''; } }, 600);
   }
   $('#sContent').classList.remove('show');
-  document.body.classList.remove('sheet-open', 'lock');
+  cm.classList.remove('under');
+  if (!cm.classList.contains('open')) document.body.classList.remove('sheet-open', 'lock');
   sheet.setAttribute('aria-hidden', 'true');
   history.replaceState(null, '', location.pathname + location.search);
   cur = -1;
@@ -668,12 +673,12 @@ function nav(d) {
   if (cur < 0) return;
   const arr = order(), ni = arr[arr.indexOf(cur) + d];
   if (ni === undefined) return;
-  srcCard = list.querySelector('.card[data-i="' + ni + '"]');
+  srcCard = (ctx ? cm : list).querySelector((ctx ? '.crow' : '.card') + '[data-i="' + ni + '"]');
   open(ni, d);
 }
 
 $('#sClose').addEventListener('click', close);
-backdrop.addEventListener('click', close);
+backdrop.addEventListener('click', () => { if (sheet.classList.contains('open')) close(); else closeCat(); });
 $('#sPrev').addEventListener('click', () => nav(-1));
 $('#sNext').addEventListener('click', () => nav(1));
 
@@ -712,38 +717,39 @@ function toast(msg) {
   tTimer = setTimeout(() => toastEl.classList.remove('show'), 1700);
 }
 
-(() => {
-  const grab = $('#grab');
+function bindDrag(grab, panel, closeFn) {
   let d = null;
   grab.addEventListener('pointerdown', e => {
     if (!mobile.matches || e.target.closest('button')) return;
     d = { y: e.clientY, t: performance.now(), dy: 0 };
     grab.setPointerCapture(e.pointerId);
-    sheet.classList.remove('anim');
+    panel.classList.remove('anim');
   });
   grab.addEventListener('pointermove', e => {
     if (!d) return;
     const raw = e.clientY - d.y;
     d.dy = raw > 0 ? raw : raw / 6;
-    sheet.style.transform = 'translateY(' + d.dy + 'px)';
-    backdrop.style.opacity = String(1 - Math.max(0, d.dy) / sheet.offsetHeight);
+    panel.style.transform = 'translateY(' + d.dy + 'px)';
   });
   const end = () => {
     if (!d) return;
     const v = d.dy / Math.max(1, performance.now() - d.t);
-    sheet.classList.add('anim');
-    if (d.dy > 100 || v > .5) close();
-    else { sheet.style.transform = ''; backdrop.style.opacity = ''; }
+    panel.classList.add('anim');
+    if (d.dy > 100 || v > .5) { panel.style.transform = ''; closeFn(); }
+    else panel.style.transform = '';
     d = null;
   };
   grab.addEventListener('pointerup', end);
   grab.addEventListener('pointercancel', end);
-})();
+}
+bindDrag($('#grab'), sheet, close);
+bindDrag($('#cmGrab'), $('#cmodal'), () => closeCat());
 
 document.addEventListener('keydown', e => {
   const isOpen = sheet.classList.contains('open');
   if (e.key === 'Escape') {
     if (isOpen) close();
+    else if (cm.classList.contains('open')) closeCat();
     else if (document.activeElement === q && q.value) resetSearch();
   } else if (isOpen && e.key === 'ArrowRight') nav(1);
   else if (isOpen && e.key === 'ArrowLeft') nav(-1);
@@ -776,32 +782,23 @@ window.addEventListener('hashchange', openFromHash);
   const cv = $('#snow'), cx = cv.getContext('2d');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let w = 0, h = 0, fl = [], run = !reduce, last = 0;
-  const sprite = rgb => {
-    const c = document.createElement('canvas'); c.width = c.height = 32;
-    const g = c.getContext('2d'), gr = g.createRadialGradient(16, 16, 0, 16, 16, 16);
-    gr.addColorStop(0, 'rgba(' + rgb + ',1)'); gr.addColorStop(.35, 'rgba(' + rgb + ',.65)'); gr.addColorStop(1, 'rgba(' + rgb + ',0)');
-    g.fillStyle = gr; g.fillRect(0, 0, 32, 32); return c;
-  };
-  const SW = sprite('255,255,255'), SR = sprite('255,110,115');
-  const mk = init => {
-    const z = Math.random();
-    return { x: Math.random() * w, y: init ? Math.random() * h : -14, r: 3 + z * z * 9, s: .25 + z * .9, a: Math.random() * 6.28, da: Math.random() * .01 + .004, o: .4 + z * .5, z, red: Math.random() < .22 };
-  };
+  const mk = init => ({ x: Math.random() * w, y: init ? Math.random() * h : -6, r: Math.random() * 1.5 + .7, s: Math.random() * .35 + .15, a: Math.random() * 6.28, da: Math.random() * .008 + .003, o: Math.random() * .4 + .22 });
   function size() {
     const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     w = innerWidth; h = innerHeight;
     cv.width = w * dpr; cv.height = h * dpr;
     cx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const n = Math.min(90, Math.round(w * h / 15000));
+    const n = Math.min(70, Math.round(w * h / 22000));
     while (fl.length < n) fl.push(mk(true));
     fl.length = n;
     if (!run) draw();
   }
   function draw() {
     cx.clearRect(0, 0, w, h);
+    cx.fillStyle = '#fff';
     for (const f of fl) {
       cx.globalAlpha = f.o;
-      cx.drawImage(f.red ? SR : SW, f.x, f.y, f.r, f.r);
+      cx.beginPath(); cx.arc(f.x, f.y, f.r * 1.2, 0, 6.283); cx.fill();
     }
   }
   function tick(t) {
@@ -809,9 +806,9 @@ window.addEventListener('hashchange', openFromHash);
     const k = last ? Math.min((t - last) / 16.7, 3) : 1;
     last = t;
     for (const f of fl) {
-      f.y += f.s * k; f.a += f.da * k; f.x += Math.sin(f.a) * .35 * (.4 + f.z) * k;
-      if (f.y > h + 14) Object.assign(f, mk(false));
-      if (f.x > w + 14) f.x = -14; else if (f.x < -14) f.x = w + 14;
+      f.y += f.s * k; f.a += f.da * k; f.x += Math.sin(f.a) * .25 * k;
+      if (f.y > h + 4) Object.assign(f, mk(false));
+      if (f.x > w + 4) f.x = -4; else if (f.x < -4) f.x = w + 4;
     }
     draw();
     requestAnimationFrame(tick);
@@ -826,6 +823,57 @@ window.addEventListener('hashchange', openFromHash);
   });
   if (run) requestAnimationFrame(tick);
 })();
+
+const cm = $('#cmodal'), cmList = $('#cmList');
+let cmCat = -1, ctx = null, cmTimer = 0;
+
+function fillCat(ci) {
+  const c = DATA[ci], L = T[lang], rs = flat.filter(r => r.ci === ci);
+  const ic = $('#cmIc');
+  ic.innerHTML = icon(c.icon);
+  play(ic.firstChild);
+  $('#cmNo').textContent = String(c.id).padStart(2, '0');
+  $('#cmCount').textContent = rs.length + ' ' + plural(rs.length, L.w.rule);
+  $('#cmTitle').textContent = c[lang];
+  cmList.innerHTML = rs.map(r =>
+    '<button class="crow" data-i="' + r.i + '"><span class="crow-n">§' + r.n + '</span>' +
+    '<span class="crow-t">' + esc(r.t[lang]) + '</span>' +
+    '<span class="crow-p"><i class="sev s' + r.sev + '"></i><span>' + esc(r.p[lang]) + '</span></span></button>').join('');
+}
+
+function openCat(ci) {
+  if (ci < 0) return;
+  cmCat = ci;
+  fillCat(ci);
+  clearTimeout(cmTimer);
+  cm.style.visibility = '';
+  cm.classList.remove('anim', 'under');
+  void cm.offsetWidth;
+  cm.classList.add('anim', 'open');
+  cm.setAttribute('aria-hidden', 'false');
+  document.body.classList.add('sheet-open', 'lock');
+  cmList.scrollTop = 0;
+}
+
+function closeCat() {
+  if (!cm.classList.contains('open')) return;
+  cm.style.visibility = 'visible';
+  cm.classList.add('anim');
+  cm.classList.remove('open', 'under');
+  cm.setAttribute('aria-hidden', 'true');
+  if (!sheet.classList.contains('open')) document.body.classList.remove('sheet-open', 'lock');
+  ctx = null; cmCat = -1;
+  cmTimer = setTimeout(() => { cm.style.visibility = ''; }, 650);
+}
+
+$('#cmClose').addEventListener('click', closeCat);
+cmList.addEventListener('click', e => {
+  const b = e.target.closest('.crow');
+  if (!b) return;
+  ctx = flat.filter(r => r.ci === cmCat).map(r => r.i);
+  cm.classList.add('under');
+  open(+b.dataset.i, 0, b);
+});
 
 /* слайдер чипов: колесо, перетаскивание, стрелки, кастомный ползунок */
 (() => {
@@ -848,7 +896,7 @@ window.addEventListener('hashchange', openFromHash);
     const m = max(), can = m > 2;
     wrap.classList.toggle('can', can);
     if (!can) return;
-    const tw = Math.max(32, sl.clientWidth * chips.clientWidth / chips.scrollWidth);
+    const tw = Math.max(34, sl.clientWidth * chips.clientWidth / chips.scrollWidth);
     th.style.width = tw + 'px';
     th.style.transform = 'translateX(' + ((sl.clientWidth - tw) * chips.scrollLeft / m) + 'px)';
     bL.classList.toggle('off', chips.scrollLeft < 4);
@@ -911,11 +959,6 @@ window.addEventListener('hashchange', openFromHash);
   });
 })();
 
-/* рефракция стекла только в Chromium на десктопе */
-if (/Chrome\//.test(navigator.userAgent) && matchMedia('(hover:hover)').matches && !/Mobile/.test(navigator.userAgent)) {
-  document.documentElement.classList.add('refract');
-}
-
 document.querySelectorAll('[data-icon]').forEach(el => { el.innerHTML = icon(el.dataset.icon); });
 document.querySelectorAll('.rv').forEach((el, i) => el.style.setProperty('--i', i));
 applyI18n();
@@ -923,35 +966,23 @@ renderChips();
 render(false);
 
 (() => {
-  const t0 = performance.now(), loader = $('#loader'), bar = $('#ldBar'), pct = $('#ldPct');
-  let loaded = document.readyState === 'complete', shown = 0, done = false;
-  if (!loaded) addEventListener('load', () => { loaded = true; });
-  setTimeout(() => { loaded = true; }, 4000);
-  const MIN = 1800;
-  function finish() {
+  const t0 = performance.now();
+  const loader = $('#loader');
+  let done = false;
+  function hide() {
     if (done) return;
     done = true;
-    bar.style.width = '100%'; pct.textContent = '100';
     setTimeout(() => {
       ready = true;
       loader.classList.add('done');
       document.body.classList.remove('loading');
       document.body.classList.add('ready');
       reveal();
-      setTimeout(() => { loader.remove(); openFromHash(); }, 750);
-    }, 260);
+      setTimeout(() => { loader.remove(); openFromHash(); }, 650);
+    }, Math.max(0, 1300 - (performance.now() - t0)));
   }
-  function frame(now) {
-    const t = Math.min(1, (now - t0) / MIN);
-    let target = (1 - Math.pow(1 - t, 3)) * 100;
-    if (!loaded) target = Math.min(target, 90);
-    shown += (target - shown) * .14;
-    bar.style.width = shown + '%';
-    pct.textContent = Math.round(shown);
-    if (loaded && t >= 1 && shown > 99.2) return finish();
-    requestAnimationFrame(frame);
-  }
-  requestAnimationFrame(frame);
+  if (document.readyState === 'complete') hide(); else addEventListener('load', hide);
+  setTimeout(hide, 4000);
 })();
 
 </script>
